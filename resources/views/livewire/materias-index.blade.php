@@ -12,15 +12,7 @@
                 <div class="flex justify-between items-center mb-4">
                     <h3 class="text-lg font-semibold text-gray-900">Gestión de Materias</h3>
                     <div class="flex gap-2">
-                        <button
-                            wire:click="toggleSelectMode"
-                            style="background-color: {{ $selectMode ? '#EF4444' : '#6B7280' }}; color: white; padding: 8px 16px; border-radius: 6px; font-size: 14px; font-weight: 500; cursor: pointer;"
-                        >
-                            <i class="fas {{ $selectMode ? 'fa-check-square' : 'fa-square' }} mr-2"></i>
-                            {{ $selectMode ? 'Cancelar selección' : 'Seleccionar varios' }}
-                        </button>
-
-                        @if($selectMode && count($selectedItems) > 0)
+                        @if(count($selectedItems) > 0)
                             <button
                                 wire:click="confirmBulkDelete"
                                 style="background-color: #DC2626; color: white; padding: 8px 16px; border-radius: 6px; font-size: 14px; font-weight: 500; cursor: pointer;"
@@ -30,14 +22,12 @@
                             </button>
                         @endif
 
-                        @if(!$selectMode)
-                            <button
-                                wire:click="createMateria"
-                                style="background-color: #4F46E5; color: white; padding: 8px 16px; border-radius: 6px; font-size: 14px; font-weight: 500; cursor: pointer;"
-                            >
-                                + Crear Materia
-                            </button>
-                        @endif
+                        <button
+                            wire:click="createMateria"
+                            style="background-color: #4F46E5; color: white; padding: 8px 16px; border-radius: 6px; font-size: 14px; font-weight: 500; cursor: pointer;"
+                        >
+                            + Crear Materia
+                        </button>
                     </div>
                 </div>
 
@@ -62,73 +52,105 @@
                 <!-- Contenido de la pestaña activa -->
                 @foreach($trayectos as $trayecto)
                     @if($activeTabTrayecto === $trayecto->id)
-                        <div class="space-y-6">
+                        <div class="space-y-4">
                             @foreach($modulos as $modulo)
                                 @if(isset($materiasByTrayectoModulo[$trayecto->id][$modulo->id]))
-                                    <!-- Card de Módulo -->
-                                    <div class="bg-gray-50 border border-gray-200 rounded-lg p-4">
-                                        <h3 class="text-lg font-semibold text-gray-800 mb-4">
-                                            <i class="fas fa-layer-group mr-2 text-indigo-600"></i>
-                                            {{ $modulo->nombre }}
-                                        </h3>
+                                    @php
+                                        $moduloKey = $trayecto->id . '_' . $modulo->id . '_main';
+                                        $isExpanded = in_array($moduloKey, $expandedModules);
+                                    @endphp
+                                    <!-- Acordeón de Módulo -->
+                                    <div class="bg-white border border-gray-200 rounded-lg shadow-sm">
+                                        <button
+                                            type="button"
+                                            wire:click="toggleModuleExpansion('{{ $moduloKey }}')"
+                                            class="w-full px-4 py-3 text-left flex items-center justify-between hover:bg-gray-50 transition-colors duration-150"
+                                        >
+                                            <div class="flex items-center">
+                                                <i class="fas {{ $isExpanded ? 'fa-chevron-down' : 'fa-chevron-right' }} mr-3 text-gray-500 text-sm"></i>
+                                                <i class="fas fa-layer-group mr-2 text-indigo-600"></i>
+                                                <h3 class="text-lg font-semibold text-gray-800">
+                                                    {{ $modulo->nombre }}
+                                                </h3>
+                                                <span class="ml-3 text-sm text-gray-500">
+                                                    ({{ $materiasByTrayectoModulo[$trayecto->id][$modulo->id]->count() }} materias)
+                                                </span>
+                                            </div>
+                                        </button>
 
-                                        <!-- Grid de Materias -->
-                                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                                            @foreach($materiasByTrayectoModulo[$trayecto->id][$modulo->id] as $materia)
-                                                <div class="relative bg-white border {{ in_array($materia->id, $selectedItems) ? 'border-indigo-500 ring-2 ring-indigo-500' : 'border-gray-200' }} rounded-lg shadow hover:shadow-lg transition-shadow duration-200">
-                                                    @if($selectMode)
-                                                        <!-- Checkbox de selección -->
-                                                        <div class="absolute top-2 left-2 z-10">
+                                        @if($isExpanded)
+                                            <div class="border-t border-gray-200 p-4">
+
+                                        <!-- Tabla de Materias -->
+                                        <div class="overflow-x-auto">
+                                            <table class="min-w-full divide-y divide-gray-200">
+                                                <thead class="bg-gray-100">
+                                                    <tr>
+                                                        <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-10">
                                                             <input
                                                                 type="checkbox"
-                                                                wire:click="toggleItemSelection({{ $materia->id }})"
-                                                                {{ in_array($materia->id, $selectedItems) ? 'checked' : '' }}
-                                                                class="w-5 h-5 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500"
+                                                                wire:click="toggleAllInModule({{ $trayecto->id }}, {{ $modulo->id }})"
+                                                                class="w-4 h-4 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500"
                                                             >
-                                                        </div>
-                                                    @else
-                                                        <!-- Botón de eliminar -->
-                                                        <div class="absolute top-2 right-2" x-data="{ showTooltip: false }">
-                                                            <button
-                                                                @mouseenter="showTooltip = true"
-                                                                @mouseleave="showTooltip = false"
-                                                                wire:click="confirmDelete({{ $materia->id }})"
-                                                                class="p-2 text-gray-400 hover:text-red-600 transition-colors duration-200"
-                                                            >
-                                                                <i class="fas fa-trash-alt"></i>
-                                                            </button>
-
-                                                            <!-- Tooltip -->
-                                                            <div
-                                                                x-show="showTooltip"
-                                                                x-transition:enter="transition ease-out duration-200"
-                                                                x-transition:enter-start="opacity-0 transform scale-90"
-                                                                x-transition:enter-end="opacity-100 transform scale-100"
-                                                                class="absolute right-0 top-full mt-1 px-2 py-1 text-xs text-white bg-gray-700 rounded whitespace-nowrap z-10"
-                                                            >
-                                                                Eliminar materia
-                                                            </div>
-                                                        </div>
-                                                    @endif
-
-                                                    <!-- Card clickeable -->
-                                                    <button
-                                                        @if(!$selectMode)
-                                                            wire:click="selectMateria({{ $materia->id }})"
-                                                        @endif
-                                                        class="w-full {{ $selectMode ? 'p-4 pt-10' : 'p-4' }} text-left hover:bg-gray-50 transition-colors duration-200 rounded-lg"
-                                                    >
-                                                        <h4 class="text-md font-medium text-gray-900 mb-2">
-                                                            {{ $materia->nombre }}
-                                                        </h4>
-                                                        <p class="text-xs text-gray-400">
-                                                            <i class="fas fa-calendar-alt mr-1"></i>
-                                                            {{ $materia->created_at->format('d/m/Y') }}
-                                                        </p>
-                                                    </button>
-                                                </div>
-                                            @endforeach
+                                                        </th>
+                                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                                            Nombre de la Materia
+                                                        </th>
+                                                        <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-20">
+                                                            Acciones
+                                                        </th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody class="bg-white divide-y divide-gray-200">
+                                                    @foreach($materiasByTrayectoModulo[$trayecto->id][$modulo->id] as $materia)
+                                                        <tr class="{{ in_array($materia->id, $selectedItems) ? 'bg-indigo-50' : 'hover:bg-gray-50' }} transition-colors duration-150">
+                                                            <td class="px-6 py-4 whitespace-nowrap text-center">
+                                                                <input
+                                                                    type="checkbox"
+                                                                    wire:click="toggleItemSelection({{ $materia->id }})"
+                                                                    {{ in_array($materia->id, $selectedItems) ? 'checked' : '' }}
+                                                                    class="w-4 h-4 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500"
+                                                                >
+                                                            </td>
+                                                            <td class="px-6 py-4 whitespace-nowrap">
+                                                                <button
+                                                                    wire:click="selectMateria({{ $materia->id }})"
+                                                                    class="text-left w-full hover:text-indigo-600 cursor-pointer"
+                                                                >
+                                                                    <div class="text-sm font-medium text-gray-900">
+                                                                        {{ $materia->nombre }}
+                                                                    </div>
+                                                                    @if($materia->materiasRequisito && $materia->materiasRequisito->count() > 0)
+                                                                        <div class="mt-1">
+                                                                            @foreach($materia->materiasRequisito as $requisito)
+                                                                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 mr-1">
+                                                                                    {{ $requisito->nombre }}
+                                                                                </span>
+                                                                            @endforeach
+                                                                        </div>
+                                                                    @endif
+                                                                    <div class="text-xs text-gray-400 mt-1">
+                                                                        <i class="fas fa-calendar-alt mr-1"></i>
+                                                                        {{ $materia->created_at->format('d/m/Y') }}
+                                                                    </div>
+                                                                </button>
+                                                            </td>
+                                                            <td class="px-6 py-4 whitespace-nowrap text-center">
+                                                                <button
+                                                                    wire:click="confirmDelete({{ $materia->id }})"
+                                                                    class="text-gray-400 hover:text-red-600 transition-colors duration-200"
+                                                                    title="Eliminar materia"
+                                                                >
+                                                                    <i class="fas fa-trash-alt"></i>
+                                                                </button>
+                                                            </td>
+                                                        </tr>
+                                                    @endforeach
+                                                </tbody>
+                                            </table>
                                         </div>
+                                            </div>
+                                        @endif
                                     </div>
                                 @endif
                             @endforeach
@@ -156,7 +178,7 @@
         <div class="p-6">
             @if($isCreating)
                 <h2 class="text-lg font-medium text-gray-900 mb-4">
-                    Crear Nuevas Materias
+                    Crear Nueva Materia
                 </h2>
 
                 @if (session()->has('error'))
@@ -165,198 +187,154 @@
                     </div>
                 @endif
 
-                @if (session()->has('csv_success'))
-                    <div class="mb-4 px-4 py-2 bg-green-100 border border-green-400 text-green-700 rounded">
-                        {{ session('csv_success') }}
-                    </div>
-                @endif
-
-                @if (session()->has('csv_error'))
-                    <div class="mb-4 px-4 py-2 bg-red-100 border border-red-400 text-red-700 rounded">
-                        {{ session('csv_error') }}
-                    </div>
-                @endif
-
-                <!-- Pestañas -->
-                <div class="border-b border-gray-200 mb-4">
-                    <nav class="-mb-px flex space-x-8" aria-label="Tabs">
-                        <button
-                            type="button"
-                            wire:click="$set('activeTab', 'manual')"
-                            class="py-2 px-1 border-b-2 font-medium text-sm {{ $activeTab === 'manual' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}"
-                        >
-                            <i class="fas fa-edit mr-2"></i>
-                            Entrada Manual
-                        </button>
-                        <button
-                            type="button"
-                            wire:click="$set('activeTab', 'csv')"
-                            class="py-2 px-1 border-b-2 font-medium text-sm {{ $activeTab === 'csv' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}"
-                        >
-                            <i class="fas fa-file-csv mr-2"></i>
-                            Importar CSV
-                        </button>
-                    </nav>
-                </div>
-
                 <form wire:submit.prevent="saveMateria">
-                    @if($activeTab === 'manual')
-                        <div class="overflow-x-auto">
-                            <table class="min-w-full divide-y divide-gray-200">
-                            <thead class="bg-gray-50">
-                                <tr>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                        Nombre de la Materia
-                                    </th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                        Trayecto
-                                    </th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                        Módulo
-                                    </th>
-                                    <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                        Acciones
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody class="bg-white divide-y divide-gray-200">
-                                @foreach($newMaterias as $index => $materia)
-                                    <tr>
-                                        <td class="px-6 py-4 whitespace-nowrap">
-                                            <input
-                                                type="text"
-                                                wire:model="newMaterias.{{ $index }}.nombre"
-                                                placeholder="Ej: Matemáticas, Física, etc."
-                                                class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
-                                            />
-                                            @error("newMaterias.$index.nombre")
-                                                <span class="text-red-500 text-xs mt-1">{{ $message }}</span>
-                                            @enderror
-                                        </td>
-                                        <td class="px-6 py-4 whitespace-nowrap">
-                                            <select
-                                                wire:model="newMaterias.{{ $index }}.trayecto_id"
-                                                class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
-                                            >
-                                                <option value="">Seleccione...</option>
-                                                @foreach($trayectos as $trayecto)
-                                                    <option value="{{ $trayecto->id }}">{{ $trayecto->nombre }}</option>
-                                                @endforeach
-                                            </select>
-                                            @error("newMaterias.$index.trayecto_id")
-                                                <span class="text-red-500 text-xs mt-1">{{ $message }}</span>
-                                            @enderror
-                                        </td>
-                                        <td class="px-6 py-4 whitespace-nowrap">
-                                            <select
-                                                wire:model="newMaterias.{{ $index }}.modulo_id"
-                                                class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
-                                            >
-                                                <option value="">Seleccione...</option>
-                                                @foreach($modulos as $modulo)
-                                                    <option value="{{ $modulo->id }}">{{ $modulo->nombre }}</option>
-                                                @endforeach
-                                            </select>
-                                            @error("newMaterias.$index.modulo_id")
-                                                <span class="text-red-500 text-xs mt-1">{{ $message }}</span>
-                                            @enderror
-                                        </td>
-                                        <td class="px-6 py-4 whitespace-nowrap text-center">
-                                            @if(count($newMaterias) > 1)
-                                                <button
-                                                    type="button"
-                                                    wire:click="removeMateriaRow({{ $index }})"
-                                                    class="text-red-600 hover:text-red-900"
-                                                    title="Eliminar fila"
-                                                >
-                                                    <i class="fas fa-trash-alt"></i>
-                                                </button>
-                                            @endif
-                                        </td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                            </table>
+                    <!-- Formulario de creación para una sola materia -->
+                    <div class="space-y-4">
+                        <div>
+                            <x-input-label for="nombre_nueva" value="Nombre de la Materia" />
+                            <x-text-input
+                                id="nombre_nueva"
+                                type="text"
+                                wire:model="newMaterias.0.nombre"
+                                placeholder="Ej: Matemáticas I, Física General, etc."
+                                class="mt-1 block w-full"
+                                required
+                                autofocus
+                            />
+                            @error("newMaterias.0.nombre")
+                                <x-input-error :messages="$message" class="mt-2" />
+                            @enderror
                         </div>
 
-                        <div class="mt-4">
-                            <button
-                                type="button"
-                                wire:click="addMateriaRow"
-                                class="inline-flex items-center px-3 py-2 border border-gray-300 shadow-sm text-sm leading-4 font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+                        <div>
+                            <x-input-label for="trayecto_nueva" value="Trayecto" />
+                            <select
+                                id="trayecto_nueva"
+                                wire:model="newMaterias.0.trayecto_id"
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                                required
                             >
-                                <i class="fas fa-plus mr-2"></i>
-                                Agregar Fila
-                            </button>
+                                <option value="">Seleccione un trayecto</option>
+                                @foreach($trayectos as $trayecto)
+                                    <option value="{{ $trayecto->id }}">{{ $trayecto->nombre }}</option>
+                                @endforeach
+                            </select>
+                            @error("newMaterias.0.trayecto_id")
+                                <x-input-error :messages="$message" class="mt-2" />
+                            @enderror
                         </div>
 
-                    @elseif($activeTab === 'csv')
-                        <div class="space-y-4">
-                            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
-                                <div class="md:col-span-3">
-                                    <label for="csv-content" class="block text-sm font-medium text-gray-700 mb-2">
-                                        Pegue aquí el contenido CSV
-                                    </label>
-                                </div>
-                                <div>
-                                    <label for="csv-separator" class="block text-sm font-medium text-gray-700 mb-2">
-                                        Separador de columnas
-                                    </label>
-                                    <select
-                                        id="csv-separator"
-                                        wire:model="csvSeparator"
-                                        class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
-                                    >
-                                        <option value=",">Coma (,)</option>
-                                        <option value=";">Punto y coma (;)</option>
-                                        <option value="	">Tabulación (Tab)</option>
-                                        <option value="|">Barra vertical (|)</option>
-                                    </select>
-                                </div>
-                            </div>
-                            <div>
-                                <textarea
-                                    id="csv-content"
-                                    wire:model="csvContent"
-                                    rows="10"
-                                    placeholder="Matemáticas,Trayecto I,Módulo 1&#10;Física,Trayecto I,Módulo 1&#10;Química,Trayecto II,Módulo 2&#10;&#10;Formato: nombre_materia[separador]nombre_trayecto[separador]nombre_módulo"
-                                    class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
-                                ></textarea>
-                            </div>
+                        <div>
+                            <x-input-label for="modulo_nueva" value="Módulo" />
+                            <select
+                                id="modulo_nueva"
+                                wire:model="newMaterias.0.modulo_id"
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                                required
+                            >
+                                <option value="">Seleccione un módulo</option>
+                                @foreach($modulos as $modulo)
+                                    <option value="{{ $modulo->id }}">{{ $modulo->nombre }}</option>
+                                @endforeach
+                            </select>
+                            @error("newMaterias.0.modulo_id")
+                                <x-input-error :messages="$message" class="mt-2" />
+                            @enderror
+                        </div>
+                    </div>
 
-                            <div class="bg-blue-50 border-l-4 border-blue-400 p-4">
-                                <div class="flex">
-                                    <div class="flex-shrink-0">
-                                        <i class="fas fa-info-circle text-blue-400"></i>
-                                    </div>
-                                    <div class="ml-3">
-                                        <p class="text-sm text-blue-700">
-                                            <strong>Formato aceptado:</strong>
-                                        </p>
-                                        <ul class="list-disc list-inside text-sm text-blue-700 mt-1">
-                                            <li>Una materia por línea</li>
-                                            <li>Formato: nombre_materia[separador]nombre_trayecto[separador]nombre_módulo</li>
-                                            <li>Ejemplo con coma: Matemáticas,Trayecto I,Módulo 1</li>
-                                            <li>Ejemplo con punto y coma: Matemáticas;Trayecto I;Módulo 1</li>
-                                            <li>Los nombres de trayecto y módulo deben coincidir exactamente con los registrados</li>
-                                            <li>Si solo proporciona el nombre de la materia, deberá asignar trayecto y módulo manualmente</li>
-                                        </ul>
-                                    </div>
-                                </div>
-                            </div>
+                    <!-- Sección de Prelaciones -->
+                    <div class="mt-6">
+                            <x-input-label value="Materias Prelatorias (Requisitos)" class="mb-2" />
 
-                            <div>
-                                <button
-                                    type="button"
-                                    wire:click="processCsv"
-                                    class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-                                >
-                                    <i class="fas fa-cogs mr-2"></i>
-                                    Procesar CSV
-                                </button>
+                            <!-- Pestañas de Trayectos para Prelaciones -->
+                            @if(count($trayectos) > 0)
+                                <div class="border-b border-gray-200 mb-3">
+                                    <nav class="-mb-px flex space-x-4" aria-label="Tabs">
+                                        @foreach($trayectos as $trayecto)
+                                            @php
+                                                $count = 0;
+                                                if (isset($newMaterias[0]['prelaciones'])) {
+                                                    $count = $materiasPrelatorias->where('trayecto_id', $trayecto->id)
+                                                        ->filter(function($m) use ($newMaterias) {
+                                                            return in_array($m->id, $newMaterias[0]['prelaciones']);
+                                                        })->count();
+                                                }
+                                            @endphp
+                                            <button
+                                                type="button"
+                                                wire:click="$set('activeTabPrelaciones', {{ $trayecto->id }})"
+                                                class="py-2 px-1 border-b-2 font-medium text-sm {{ $activeTabPrelaciones === $trayecto->id ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}"
+                                            >
+                                                {{ $trayecto->nombre }}
+                                                @if($count > 0)
+                                                    <span class="ml-2 px-2 py-0.5 text-xs rounded-full bg-indigo-100 text-indigo-600">{{ $count }}</span>
+                                                @endif
+                                            </button>
+                                        @endforeach
+                                    </nav>
+                                </div>
+                            @endif
+
+                            <div class="bg-gray-50 border border-gray-200 rounded-lg p-4 max-h-96 overflow-y-auto">
+                                @php
+                                    $materiasPorTrayectoModulo = $this->getMateriasPorTrayectoModulo();
+                                @endphp
+                                @foreach($trayectos as $trayecto)
+                                    @if($activeTabPrelaciones === $trayecto->id)
+                                        @if(isset($materiasPorTrayectoModulo[$trayecto->id]) && count($materiasPorTrayectoModulo[$trayecto->id]) > 0)
+                                            <div class="space-y-3">
+                                                @foreach($modulos as $modulo)
+                                                    @if(isset($materiasPorTrayectoModulo[$trayecto->id][$modulo->id]))
+                                                        @php
+                                                            $moduloKey = $trayecto->id . '_' . $modulo->id . '_prelaciones_new';
+                                                            $isExpanded = in_array($moduloKey, $expandedModules);
+                                                        @endphp
+                                                        <div class="border border-gray-300 rounded-lg bg-white">
+                                                            <button
+                                                                type="button"
+                                                                wire:click="toggleModuleExpansion('{{ $moduloKey }}')"
+                                                                class="w-full px-4 py-2 text-left flex items-center justify-between hover:bg-gray-50"
+                                                            >
+                                                                <span class="flex items-center">
+                                                                    <i class="fas {{ $isExpanded ? 'fa-chevron-down' : 'fa-chevron-right' }} mr-2 text-gray-500"></i>
+                                                                    <span class="font-medium text-gray-800">{{ $modulo->nombre }}</span>
+                                                                </span>
+                                                            </button>
+                                                            @if($isExpanded)
+                                                                <div class="px-4 py-3 border-t border-gray-200">
+                                                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                                                        @foreach($materiasPorTrayectoModulo[$trayecto->id][$modulo->id] as $materia)
+                                                                            @php
+                                                                                $isSelected = isset($newMaterias[0]['prelaciones']) && in_array($materia->id, $newMaterias[0]['prelaciones']);
+                                                                            @endphp
+                                                                            <label class="flex items-center space-x-2 p-1 rounded {{ $isSelected ? 'bg-blue-50' : '' }}">
+                                                                                <input
+                                                                                    type="checkbox"
+                                                                                    wire:click="togglePrelacionForNewMateria(0, {{ $materia->id }})"
+                                                                                    {{ $isSelected ? 'checked' : '' }}
+                                                                                    class="rounded border-gray-300 text-indigo-600"
+                                                                                >
+                                                                                <span class="text-sm {{ $isSelected ? 'font-semibold text-blue-900' : 'text-gray-700' }}">
+                                                                                    {{ $materia->nombre }}
+                                                                                </span>
+                                                                            </label>
+                                                                        @endforeach
+                                                                    </div>
+                                                                </div>
+                                                            @endif
+                                                        </div>
+                                                    @endif
+                                                @endforeach
+                                            </div>
+                                        @else
+                                            <p class="text-sm text-gray-500">No hay materias en este trayecto</p>
+                                        @endif
+                                    @endif
+                                @endforeach
                             </div>
                         </div>
-                    @endif
+
 
                     <div class="flex items-center justify-end mt-6 space-x-2">
                         <x-secondary-button wire:click="closeModal">
@@ -421,6 +399,100 @@
                             </select>
                             <x-input-error :messages="$errors->get('modulo_id')" class="mt-2" />
                         </div>
+                    </div>
+
+                    <!-- Sección de Prelaciones -->
+                    <div class="mb-4">
+                        <x-input-label value="Materias Prelatorias (Requisitos)" class="mb-2" />
+
+                        <!-- Pestañas de Trayectos para Prelaciones -->
+                        @if(count($trayectos) > 0)
+                            <div class="border-b border-gray-200 mb-3">
+                                <nav class="-mb-px flex space-x-4" aria-label="Tabs">
+                                    @foreach($trayectos as $trayecto)
+                                        @php
+                                            $count = $this->getPrelacionesCountByTrayecto($trayecto->id);
+                                        @endphp
+                                        <button
+                                            type="button"
+                                            wire:click="$set('activeTabPrelaciones', {{ $trayecto->id }})"
+                                            class="py-2 px-1 border-b-2 font-medium text-sm {{ $activeTabPrelaciones === $trayecto->id ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}"
+                                        >
+                                            {{ $trayecto->nombre }}
+                                            @if($count > 0)
+                                                <span class="ml-2 px-2 py-0.5 text-xs rounded-full bg-indigo-100 text-indigo-600">{{ $count }}</span>
+                                            @endif
+                                        </button>
+                                    @endforeach
+                                </nav>
+                            </div>
+                        @endif
+
+                        <div class="bg-gray-50 border border-gray-200 rounded-lg p-4 max-h-96 overflow-y-auto">
+                            @php
+                                $materiasPorTrayectoModulo = $this->getMateriasPorTrayectoModulo();
+                            @endphp
+                            @foreach($trayectos as $trayecto)
+                                @if($activeTabPrelaciones === $trayecto->id)
+                                    @if(isset($materiasPorTrayectoModulo[$trayecto->id]) && count($materiasPorTrayectoModulo[$trayecto->id]) > 0)
+                                        <div class="space-y-3">
+                                            @foreach($modulos as $modulo)
+                                                @if(isset($materiasPorTrayectoModulo[$trayecto->id][$modulo->id]))
+                                                    @php
+                                                        $moduloKey = $trayecto->id . '_' . $modulo->id . '_prelaciones';
+                                                        $isExpanded = in_array($moduloKey, $expandedModules);
+                                                        $countModulo = $this->getPrelacionesCountByModulo($trayecto->id, $modulo->id);
+                                                    @endphp
+                                                    <div class="border border-gray-300 rounded-lg bg-white">
+                                                        <button
+                                                            type="button"
+                                                            wire:click="toggleModuleExpansion('{{ $moduloKey }}')"
+                                                            class="w-full px-4 py-2 text-left flex items-center justify-between hover:bg-gray-50"
+                                                        >
+                                                            <span class="flex items-center">
+                                                                <i class="fas {{ $isExpanded ? 'fa-chevron-down' : 'fa-chevron-right' }} mr-2 text-gray-500"></i>
+                                                                <span class="font-medium text-gray-800">{{ $modulo->nombre }}</span>
+                                                                @if($countModulo > 0)
+                                                                    <span class="ml-2 px-2 py-0.5 text-xs rounded-full bg-blue-100 text-blue-600">{{ $countModulo }}</span>
+                                                                @endif
+                                                            </span>
+                                                        </button>
+                                                        @if($isExpanded)
+                                                            <div class="px-4 py-3 border-t border-gray-200">
+                                                                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                                                    @foreach($materiasPorTrayectoModulo[$trayecto->id][$modulo->id] as $materia)
+                                                                        <label class="flex items-center space-x-2 p-1 rounded {{ in_array($materia->id, $prelacionesTemporales) ? 'bg-blue-50' : '' }}">
+                                                                            <input
+                                                                                type="checkbox"
+                                                                                wire:click="togglePrelacion({{ $materia->id }})"
+                                                                                {{ in_array($materia->id, $prelacionesTemporales) ? 'checked' : '' }}
+                                                                                class="rounded border-gray-300 text-indigo-600"
+                                                                            >
+                                                                            <span class="text-sm {{ in_array($materia->id, $prelacionesTemporales) ? 'font-semibold text-blue-900' : 'text-gray-700' }}">
+                                                                                {{ $materia->nombre }}
+                                                                            </span>
+                                                                        </label>
+                                                                    @endforeach
+                                                                </div>
+                                                            </div>
+                                                        @endif
+                                                    </div>
+                                                @endif
+                                            @endforeach
+                                        </div>
+                                    @else
+                                        <p class="text-sm text-gray-500">No hay materias en este trayecto</p>
+                                    @endif
+                                @endif
+                            @endforeach
+                        </div>
+                        @if(count($prelacionesTemporales) > 0)
+                            <div class="mt-2">
+                                <span class="text-sm text-gray-600">
+                                    Prelaciones seleccionadas: {{ count($prelacionesTemporales) }}
+                                </span>
+                            </div>
+                        @endif
                     </div>
 
                     <div class="flex items-center justify-end mt-6 space-x-2">

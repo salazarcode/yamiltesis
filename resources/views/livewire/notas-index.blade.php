@@ -100,15 +100,34 @@
                     <form wire:submit.prevent="saveNotas">
                         @foreach($trayectos as $trayecto)
                             @if($activeTab === $trayecto->id)
-                                <div class="space-y-4">
+                                <div class="space-y-3">
                                     @foreach($modulos as $modulo)
                                         @if(isset($materiasByTrayectoModulo[$trayecto->id][$modulo->id]))
-                                            <!-- Card de Módulo -->
-                                            <div class="bg-gray-50 border border-gray-200 rounded-lg p-4">
-                                                <h3 class="text-md font-semibold text-gray-800 mb-3">
-                                                    <i class="fas fa-layer-group mr-2 text-indigo-600"></i>
-                                                    {{ $modulo->nombre }}
-                                                </h3>
+                                            @php
+                                                $moduloKey = $trayecto->id . '_' . $modulo->id . '_notas';
+                                                $isExpanded = in_array($moduloKey, $expandedModules);
+                                            @endphp
+                                            <!-- Acordeón de Módulo -->
+                                            <div class="bg-white border border-gray-200 rounded-lg shadow-sm">
+                                                <button
+                                                    type="button"
+                                                    wire:click="toggleModuleExpansion('{{ $moduloKey }}')"
+                                                    class="w-full px-4 py-3 text-left flex items-center justify-between hover:bg-gray-50 transition-colors duration-150"
+                                                >
+                                                    <div class="flex items-center">
+                                                        <i class="fas {{ $isExpanded ? 'fa-chevron-down' : 'fa-chevron-right' }} mr-3 text-gray-500 text-sm"></i>
+                                                        <i class="fas fa-layer-group mr-2 text-indigo-600"></i>
+                                                        <h3 class="text-md font-semibold text-gray-800">
+                                                            {{ $modulo->nombre }}
+                                                        </h3>
+                                                        <span class="ml-3 text-sm text-gray-500">
+                                                            ({{ $materiasByTrayectoModulo[$trayecto->id][$modulo->id]->count() }} materias)
+                                                        </span>
+                                                    </div>
+                                                </button>
+
+                                                @if($isExpanded)
+                                                <div class="border-t border-gray-200 p-4">
 
                                                 <div class="overflow-x-auto">
                                                     <table class="min-w-full divide-y divide-gray-200">
@@ -128,8 +147,47 @@
                                                                     $key = $trayecto->id . '_' . $modulo->id . '_' . $materia->id;
                                                                 @endphp
                                                                 <tr>
-                                                                    <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
-                                                                        {{ $materia->nombre }}
+                                                                    <td class="px-4 py-3 whitespace-nowrap">
+                                                                        <div class="flex items-center">
+                                                                            <div>
+                                                                                <div class="text-sm font-medium text-gray-900">
+                                                                                    {{ $materia->nombre }}
+                                                                                </div>
+                                                                                @if($materia->materiasRequisito && $materia->materiasRequisito->count() > 0)
+                                                                                    <div class="mt-1">
+                                                                                        @foreach($materia->materiasRequisito as $requisito)
+                                                                                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 mr-1">
+                                                                                                {{ $requisito->nombre }}
+                                                                                            </span>
+                                                                                        @endforeach
+                                                                                    </div>
+                                                                                @endif
+                                                                            </div>
+                                                                            @if(isset($notas[$key]) && !$notas[$key]['prelaciones_aprobadas'])
+                                                                                <div class="ml-2" x-data="{ showTooltip: false }">
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        @mouseenter="showTooltip = true"
+                                                                                        @mouseleave="showTooltip = false"
+                                                                                        class="text-yellow-600"
+                                                                                    >
+                                                                                        <i class="fas fa-exclamation-triangle"></i>
+                                                                                    </button>
+                                                                                    <div
+                                                                                        x-show="showTooltip"
+                                                                                        x-transition
+                                                                                        class="absolute z-10 mt-2 px-3 py-2 text-sm text-white bg-gray-800 rounded-lg shadow-lg max-w-xs"
+                                                                                    >
+                                                                                        <p>Debe aprobar primero:</p>
+                                                                                        <ul class="mt-1">
+                                                                                            @foreach($notas[$key]['prelaciones_pendientes'] as $pendiente)
+                                                                                                <li>- {{ $pendiente->nombre }}</li>
+                                                                                            @endforeach
+                                                                                        </ul>
+                                                                                    </div>
+                                                                                </div>
+                                                                            @endif
+                                                                        </div>
                                                                     </td>
                                                                     <td class="px-4 py-3 whitespace-nowrap text-center">
                                                                         <input
@@ -138,8 +196,12 @@
                                                                             min="0"
                                                                             max="20"
                                                                             wire:model="notas.{{ $key }}.valor"
-                                                                            class="w-24 text-center rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
+                                                                            class="w-24 text-center rounded-md {{ isset($notas[$key]) && !$notas[$key]['prelaciones_aprobadas'] ? 'border-red-300 bg-red-50 cursor-not-allowed' : 'border-gray-300' }} shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
                                                                             placeholder="--"
+                                                                            @if(isset($notas[$key]) && !$notas[$key]['prelaciones_aprobadas'])
+                                                                                disabled
+                                                                                title="Debe aprobar primero las materias prelatorias"
+                                                                            @endif
                                                                         />
                                                                         @error("notas.$key.valor")
                                                                             <span class="text-red-500 text-xs block mt-1">{{ $message }}</span>
@@ -150,6 +212,8 @@
                                                         </tbody>
                                                     </table>
                                                 </div>
+                                                </div>
+                                                @endif
                                             </div>
                                         @endif
                                     @endforeach

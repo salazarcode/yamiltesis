@@ -17,6 +17,7 @@ class NotasIndex extends Component
     public $notas = [];
     public $showModal = false;
     public $activeTab = null;
+    public $expandedModules = [];
 
     // Para los datos
     public $trayectos = [];
@@ -46,7 +47,8 @@ class NotasIndex extends Component
             $this->materiasByTrayectoModulo[$trayecto->id] = [];
 
             foreach ($this->modulos as $modulo) {
-                $materias = Materia::where('trayecto_id', $trayecto->id)
+                $materias = Materia::with('materiasRequisito')
+                    ->where('trayecto_id', $trayecto->id)
                     ->where('modulo_id', $modulo->id)
                     ->orderBy('nombre')
                     ->get();
@@ -113,7 +115,9 @@ class NotasIndex extends Component
                         'modulo_id' => $modulo->id,
                         'materia_nombre' => $materia->nombre,
                         'valor' => $nota ? $nota->valor : null,
-                        'nota_id' => $nota ? $nota->id : null
+                        'nota_id' => $nota ? $nota->id : null,
+                        'prelaciones_aprobadas' => $materia->tienePrelacionesAprobadas($this->selectedEstudiante->id),
+                        'prelaciones_pendientes' => $materia->getPrelacionesPendientes($this->selectedEstudiante->id)
                     ];
                 }
             }
@@ -135,6 +139,24 @@ class NotasIndex extends Component
             'notas.*.valor.min' => 'La nota no puede ser menor a 0.',
             'notas.*.valor.max' => 'La nota no puede ser mayor a 20.',
         ]);
+
+        // Validar prelaciones
+        $erroresPrelaciones = [];
+        foreach ($this->notas as $key => $notaData) {
+            if ($notaData['valor'] !== null && $notaData['valor'] !== '') {
+                $materia = Materia::find($notaData['materia_id']);
+                if (!$materia->tienePrelacionesAprobadas($this->selectedEstudiante->id)) {
+                    $pendientes = $materia->getPrelacionesPendientes($this->selectedEstudiante->id);
+                    $nombresPendientes = $pendientes->pluck('nombre')->implode(', ');
+                    $erroresPrelaciones[] = "No puede cargar nota para {$materia->nombre}. Debe aprobar primero: {$nombresPendientes}";
+                }
+            }
+        }
+
+        if (!empty($erroresPrelaciones)) {
+            session()->flash('error', implode(' | ', $erroresPrelaciones));
+            return;
+        }
 
         DB::transaction(function () {
             foreach ($this->notas as $key => $notaData) {
@@ -178,5 +200,27 @@ class NotasIndex extends Component
     public function setActiveTab($trayectoId)
     {
         $this->activeTab = $trayectoId;
+    }
+
+    public function toggleModuleExpansion($key)
+    {
+        if (in_array($key, $this->expandedModules)) {
+            $this->expandedModules = array_diff($this->expandedModules, [$key]);
+        } else {
+            $this->expandedModules[] = $key;
+        }
+    }
+
+    public function getMateriasConPrelacionesCount($trayectoId, $moduloId)
+    {
+        if (!isset($this->materiasByTrayectoModulo[$trayectoId][$moduloId])) {
+            return 0;
+        }
+
+        return collect($this->materiasByTrayectoModulo[$trayectoId][$moduloId])
+            ->filter(function ($materia) {
+                return $materia->materiasRequisito && $materia->materiasRequisito->count() > 0;
+            })
+            ->count();
     }
 }
